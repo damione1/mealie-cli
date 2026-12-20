@@ -3,11 +3,13 @@ package cmdutil_test
 import (
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/damione1/mealie-cli/internal/cmdutil"
 	"github.com/damione1/mealie-cli/internal/mealie"
@@ -489,6 +491,46 @@ func TestVerboseLogsWithoutSecrets(t *testing.T) {
 	}
 	if !strings.Contains(errOut, "GET "+srv.URL+"/api/app/about -> 200") || strings.Contains(errOut, testutil.TestAPIKey) {
 		t.Errorf("verbose log %q", errOut)
+	}
+}
+
+func TestOutWritesJSONToo(t *testing.T) {
+	srv := testutil.Server(t)
+	path := filepath.Join(t.TempDir(), "token.json")
+	srv.Expect("GET", "/api/app/about/branding-logo").Reply(200, `{"fileToken":"abc"}`)
+	out, errOut, code := testutil.Run(t, &group{}, srv, "logo", "--out", path)
+	if code != 0 {
+		t.Fatalf("exit %d %s", code, errOut)
+	}
+	testutil.AssertJSON(t, out, map[string]any{"path": path, "bytes": 19, "content_type": "application/json"})
+	if got, _ := os.ReadFile(path); string(got) != `{"fileToken":"abc"}` {
+		t.Errorf("file %q", got)
+	}
+}
+
+func TestTimeoutOnlyBoundsHeaders(t *testing.T) {
+	slowBody := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.WriteHeader(200)
+		w.(http.Flusher).Flush()
+		time.Sleep(300 * time.Millisecond)
+		_, _ = io.WriteString(w, "event: done\ndata: 1\n\n")
+	}))
+	defer slowBody.Close()
+	env := map[string]string{"MEALIE_URL": slowBody.URL, "MEALIE_API_KEY": "k"}
+	r := testutil.RunWith(t, &group{}, testutil.Options{Env: env}, "stream", "--timeout", "100ms")
+	if r.Exit != 0 || !strings.Contains(r.Stdout, "done") {
+		t.Errorf("slow body: exit %d %q %s", r.Exit, r.Stdout, r.Stderr)
+	}
+
+	slowHeaders := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(300 * time.Millisecond)
+	}))
+	defer slowHeaders.Close()
+	env["MEALIE_URL"] = slowHeaders.URL
+	r = testutil.RunWith(t, &group{}, testutil.Options{Env: env}, "info", "--timeout", "100ms")
+	if kind, _ := testutil.ErrorKind(t, r.Stderr); r.Exit != 8 || kind != cmdutil.KindNetwork {
+		t.Errorf("slow headers: exit %d %s", r.Exit, r.Stderr)
 	}
 }
 

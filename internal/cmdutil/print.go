@@ -16,8 +16,8 @@ const JSON = "application/json"
 
 // Print writes a response to stdout following the global output flags, or returns the mapped error.
 // Non 2xx statuses become errors (3xx is printed as {"status", "location"} for no-redirect clients).
-// A 2xx body that is not JSON is a file: it goes to --out when the command embeds OutFlags, else to stdout
-// when stdout is not a terminal.
+// When the command embeds OutFlags and --out is given, the body is written there whatever its type. Otherwise a
+// 2xx body that is not JSON is a file and goes to stdout only when stdout is not a terminal.
 func (e *Env) Print(resp *http.Response, err error) error {
 	if err != nil {
 		return AsError(err)
@@ -33,6 +33,12 @@ func (e *Env) Print(resp *http.Response, err error) error {
 	}
 
 	ct := resp.Header.Get("Content-Type")
+	if e.outPath != "" {
+		if ct == "" {
+			ct = "application/octet-stream"
+		}
+		return e.writeFile(resp.Body, ct)
+	}
 	if !isJSONType(ct) && ct != "" {
 		return e.writeFile(resp.Body, ct)
 	}

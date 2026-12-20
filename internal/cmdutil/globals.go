@@ -12,6 +12,6 @@ type Globals struct {
 	Output  string        `name:"output" short:"o" enum:"json,table,raw" default:"json" help:"Output format: json, table or raw."`
 	Compact bool          `name:"compact" help:"Print JSON on one line."`
 	Lang    string        `name:"lang" placeholder:"LOCALE" help:"Accept-Language sent to the server, for example en-US."`
-	Timeout time.Duration `name:"timeout" default:"30s" help:"HTTP timeout."`
+	Timeout time.Duration `name:"timeout" default:"30s" help:"Time to wait for the server to start responding. Streams and downloads are not cut."`
 	Verbose bool          `name:"verbose" short:"v" help:"Log requests to stderr."`
 }

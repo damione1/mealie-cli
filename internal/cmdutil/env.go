@@ -155,11 +155,50 @@ func (e *Env) HTTPClient(noRedirect bool) *http.Client {
 	if e.Globals.Verbose {
 		rt = &logTransport{base: base, w: e.Stderr}
 	}
-	hc := &http.Client{Transport: rt, Timeout: e.Globals.Timeout}
+	hc := &http.Client{Transport: &headerTimeout{base: rt, d: e.Globals.Timeout}}
 	if noRedirect {
 		hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	}
 	return hc
+}
+
+// headerTimeout bounds the wait for response headers only, so event streams and large downloads are not cut.
+type headerTimeout struct {
+	base http.RoundTripper
+	d    time.Duration
+}
+
+func (h *headerTimeout) RoundTrip(req *http.Request) (*http.Response, error) {
+	if h.d <= 0 {
+		return h.base.RoundTrip(req)
+	}
+	ctx, cancel := context.WithCancel(req.Context())
+	timer := time.AfterFunc(h.d, cancel)
+	resp, err := h.base.RoundTrip(req.WithContext(ctx))
+	if !timer.Stop() {
+		if err == nil {
+			resp.Body.Close()
+		}
+		cancel()
+		return nil, fmt.Errorf("no response within %s (raise --timeout)", h.d)
+	}
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	resp.Body = &cancelOnClose{ReadCloser: resp.Body, cancel: cancel}
+	return resp, nil
+}
+
+type cancelOnClose struct {
+	io.ReadCloser
+	cancel context.CancelFunc
+}
+
+func (c *cancelOnClose) Close() error {
+	err := c.ReadCloser.Close()
+	c.cancel()
+	return err
 }
 
 type failingDoer struct{ err error }
