@@ -52,7 +52,7 @@ func (c *CookbookGetCmd) Run(env *cmdutil.Env) error {
 	if err := env.RequireAuth(); err != nil {
 		return err
 	}
-	return env.Print(get(env, cookbookPath(c.ID)))
+	return env.Print(env.Get(cookbookPath(c.ID)))
 }
 
 // CookbookFields are the field flags shared by cookbook create and update.
@@ -109,7 +109,7 @@ func (c *CookbookUpdateCmd) Run(env *cmdutil.Env) error {
 		return err
 	}
 	return env.Update(&c.UpdateFlags, c.fields(),
-		func() (*http.Response, error) { return get(env, cookbookPath(c.ID)) },
+		func() (*http.Response, error) { return env.Get(cookbookPath(c.ID)) },
 		func(body io.Reader) (*http.Response, error) {
 			return env.Client().UpdateOneApiHouseholdsCookbooksItemIdPutWithBody(env.Ctx, c.ID, nil, cmdutil.JSON, body)
 		})
@@ -128,7 +128,7 @@ func (c *CookbookUpdateManyCmd) Run(env *cmdutil.Env) error {
 	if err := env.RequireAuth(); err != nil {
 		return err
 	}
-	body, err := arrayBody(env, &c.DataFlags)
+	body, err := c.DataFlags.ArrayBody(env)
 	if err != nil {
 		return err
 	}
@@ -165,5 +165,5 @@ func (c *CookbookPdfCmd) Run(env *cmdutil.Env) error {
 	if err := env.RequireAuth(); err != nil {
 		return err
 	}
-	return env.Print(get(env, cookbookPath(c.ID)+"/pdf"))
+	return env.Print(env.Get(cookbookPath(c.ID) + "/pdf"))
 }

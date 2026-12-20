@@ -1,10 +1,7 @@
 package recipe
 
 import (
-	"io"
-	"os"
 	"strconv"
-	"strings"
 
 	"github.com/damione1/mealie-cli/internal/cmdutil"
 )
@@ -116,7 +113,7 @@ func (c *ImportHTMLCmd) Run(env *cmdutil.Env) error {
 	}
 	var content *string
 	if c.HTML != nil {
-		s, err := readText(env, *c.HTML)
+		s, err := cmdutil.ReadText(env, *c.HTML)
 		if err != nil {
 			return err
 		}
@@ -135,25 +132,6 @@ func (c *ImportHTMLCmd) Run(env *cmdutil.Env) error {
 	}
 	env.SetOperation(opImportHTML)
 	return env.Print(env.Client().CreateRecipeFromHtmlOrJsonApiRecipesCreateHtmlOrJsonPostWithBody(env.Ctx, nil, cmdutil.JSON, cmdutil.Reader(body)))
-}
-
-// readText resolves @FILE and - (stdin) the way --data does, for text flags.
-func readText(env *cmdutil.Env, v string) (string, error) {
-	switch {
-	case v == "-":
-		b, err := io.ReadAll(env.Stdin)
-		if err != nil {
-			return "", cmdutil.Internalf("reading stdin: %v", err)
-		}
-		return string(b), nil
-	case strings.HasPrefix(v, "@"):
-		b, err := os.ReadFile(v[1:])
-		if err != nil {
-			return "", cmdutil.Internalf("reading %s: %v", v[1:], err)
-		}
-		return string(b), nil
-	}
-	return v, nil
 }
 
 // ImportZipCmd is "mealie recipe import zip <file>".
@@ -203,7 +181,7 @@ func (c *ImportAICmd) Run(env *cmdutil.Env) error {
 	}
 	var parts []cmdutil.Part
 	if c.Content != nil {
-		s, err := readText(env, *c.Content)
+		s, err := cmdutil.ReadText(env, *c.Content)
 		if err != nil {
 			return err
 		}

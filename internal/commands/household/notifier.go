@@ -34,7 +34,7 @@ func (c *NotifierListCmd) Run(env *cmdutil.Env) error {
 	if err := env.RequireAuth(); err != nil {
 		return err
 	}
-	return listPages(env, &c.PageFlags, env.Client().GetAllApiHouseholdsEventsNotificationsGet)
+	return cmdutil.ListPages(env, &c.PageFlags, env.Client().GetAllApiHouseholdsEventsNotificationsGet)
 }
 
 // NotifierGetCmd is "mealie household notifier get <id>".

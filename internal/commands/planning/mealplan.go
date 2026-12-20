@@ -208,7 +208,7 @@ func (c *MealplanReorderCmd) Run(env *cmdutil.Env) error {
 	if err := env.RequireAuth(); err != nil {
 		return err
 	}
-	body, err := arrayBody(env, &c.DataFlags)
+	body, err := c.DataFlags.ArrayBody(env)
 	if err != nil {
 		return err
 	}

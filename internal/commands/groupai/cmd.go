@@ -4,7 +4,6 @@ package groupai
 import (
 	"io"
 	"net/http"
-	"os"
 	"strings"
 
 	"github.com/damione1/mealie-cli/internal/cmdutil"
@@ -332,7 +331,11 @@ func (c *PromptUpdateCmd) Run(env *cmdutil.Env) error {
 		if content != nil {
 			return cmdutil.Usagef("use either --content or --content-file, not both")
 		}
-		text, err := readText(env, c.ContentFile)
+		src := c.ContentFile
+		if src != "-" {
+			src = "@" + src
+		}
+		text, err := cmdutil.ReadText(env, src)
 		if err != nil {
 			return err
 		}
@@ -343,21 +346,6 @@ func (c *PromptUpdateCmd) Run(env *cmdutil.Env) error {
 		return err
 	}
 	return env.Print(env.Client().UpdateAiPromptApiGroupsAiProvidersPromptsPromptNamePutWithBody(env.Ctx, c.PromptName, nil, cmdutil.JSON, cmdutil.Reader(body)))
-}
-
-func readText(env *cmdutil.Env, path string) (string, error) {
-	if path == "-" {
-		b, err := io.ReadAll(env.Stdin)
-		if err != nil {
-			return "", cmdutil.Internalf("reading stdin: %v", err)
-		}
-		return string(b), nil
-	}
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return "", cmdutil.Internalf("reading %s: %v", path, err)
-	}
-	return string(b), nil
 }
 
 // PromptDeleteCmd is "mealie group ai prompt delete <prompt-name>".

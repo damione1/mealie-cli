@@ -3,9 +3,9 @@
 package recipe
 
 import (
-	"context"
 	"io"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/damione1/mealie-cli/internal/cmdutil"
@@ -70,23 +70,19 @@ func (c *ListCmd) Run(env *cmdutil.Env) error {
 		return err
 	}
 	// The id-or-slug filters are unions in the generated params, so they are added to the query directly.
-	filters := func(_ context.Context, req *http.Request) error {
-		q := req.URL.Query()
-		for key, values := range map[string][]string{
-			"categories": c.Category, "tags": c.Tag, "tools": c.Tool, "foods": c.Food, "households": c.Household,
-		} {
-			for _, v := range values {
-				q.Add(key, v)
-			}
+	filters := url.Values{}
+	for key, values := range map[string][]string{
+		"categories": c.Category, "tags": c.Tag, "tools": c.Tool, "foods": c.Food, "households": c.Household,
+	} {
+		for _, v := range values {
+			filters.Add(key, v)
 		}
-		if c.Cookbook != nil {
-			q.Set("cookbook", *c.Cookbook)
-		}
-		req.URL.RawQuery = q.Encode()
-		return nil
+	}
+	if c.Cookbook != nil {
+		filters.Set("cookbook", *c.Cookbook)
 	}
 	return env.PrintPages(&c.PageFlags, func(edit mealie.RequestEditorFn) (*http.Response, error) {
-		return env.Client().GetAllApiRecipesGet(env.Ctx, params, filters, edit)
+		return env.Client().GetAllApiRecipesGet(env.Ctx, params, cmdutil.AddQuery(filters), edit)
 	})
 }
 
@@ -198,7 +194,10 @@ type UpdateManyCmd struct {
 func (c *UpdateManyCmd) OperationIDs() []string { return []string{"update_many_api_recipes_put"} }
 
 func (c *UpdateManyCmd) Run(env *cmdutil.Env) error {
-	body, err := arrayBody(env, &c.DataFlags)
+	if err := env.RequireAuth(); err != nil {
+		return err
+	}
+	body, err := c.DataFlags.ArrayBody(env)
 	if err != nil {
 		return err
 	}
@@ -213,28 +212,14 @@ type PatchManyCmd struct {
 func (c *PatchManyCmd) OperationIDs() []string { return []string{"patch_many_api_recipes_patch"} }
 
 func (c *PatchManyCmd) Run(env *cmdutil.Env) error {
-	body, err := arrayBody(env, &c.DataFlags)
+	if err := env.RequireAuth(); err != nil {
+		return err
+	}
+	body, err := c.DataFlags.ArrayBody(env)
 	if err != nil {
 		return err
 	}
 	return env.Print(env.Client().PatchManyApiRecipesPatchWithBody(env.Ctx, nil, cmdutil.JSON, cmdutil.Reader(body)))
-}
-
-func arrayBody(env *cmdutil.Env, d *cmdutil.DataFlags) (any, error) {
-	if err := env.RequireAuth(); err != nil {
-		return nil, err
-	}
-	if !d.HasData() {
-		return nil, cmdutil.Usagef("--data or --file with a JSON array of recipes is required")
-	}
-	body, err := d.Body(env, nil)
-	if err != nil {
-		return nil, err
-	}
-	if _, ok := body.([]any); !ok {
-		return nil, cmdutil.Usagef("the body must be a JSON array of recipes")
-	}
-	return body, nil
 }
 
 // DeleteCmd is "mealie recipe delete <slug>".

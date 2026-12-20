@@ -3,11 +3,7 @@
 package household
 
 import (
-	"context"
-	"net/http"
-
 	"github.com/damione1/mealie-cli/internal/cmdutil"
-	"github.com/damione1/mealie-cli/internal/mealie"
 )
 
 // Cmd is the "mealie household" command group.
@@ -55,7 +51,7 @@ func (c *MembersCmd) Run(env *cmdutil.Env) error {
 	if err := env.RequireAuth(); err != nil {
 		return err
 	}
-	return listPages(env, &c.PageFlags, env.Client().GetHouseholdMembersApiHouseholdsMembersGet)
+	return cmdutil.ListPages(env, &c.PageFlags, env.Client().GetHouseholdMembersApiHouseholdsMembersGet)
 }
 
 // StatsCmd is "mealie household stats".
@@ -182,15 +178,4 @@ func (c *PermissionsSetCmd) Run(env *cmdutil.Env) error {
 		return err
 	}
 	return env.Print(env.Client().SetMemberPermissionsApiHouseholdsPermissionsPutWithBody(env.Ctx, nil, cmdutil.JSON, cmdutil.Reader(body)))
-}
-
-// listPages fills the generated params from the page flags and prints one page or every page.
-func listPages[P any](env *cmdutil.Env, p *cmdutil.PageFlags, list func(ctx context.Context, params *P, edits ...mealie.RequestEditorFn) (*http.Response, error)) error {
-	params := new(P)
-	if err := p.Fill(params); err != nil {
-		return err
-	}
-	return env.PrintPages(p, func(edit mealie.RequestEditorFn) (*http.Response, error) {
-		return list(env.Ctx, params, edit)
-	})
 }

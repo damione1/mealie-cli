@@ -2,10 +2,8 @@
 package explore
 
 import (
-	"context"
 	"net/http"
 	"net/url"
-	"strings"
 
 	"github.com/alecthomas/kong"
 
@@ -61,11 +59,11 @@ type RecipeListCmd struct {
 	groupSlug
 	cmdutil.PageFlags
 	searchFlag
-	Category             []string `name:"category" placeholder:"ID|SLUG" help:"Filter by category id or slug (repeatable)."`
-	Tag                  []string `name:"tag" placeholder:"ID|SLUG" help:"Filter by tag id or slug (repeatable)."`
-	Tool                 []string `name:"tool" placeholder:"ID|SLUG" help:"Filter by tool id or slug (repeatable)."`
-	Food                 []string `name:"food" placeholder:"ID|SLUG" help:"Filter by food id or slug (repeatable)."`
-	Household            []string `name:"household" placeholder:"ID|SLUG" help:"Filter by household id or slug (repeatable)."`
+	Category             []string `name:"category" sep:"none" placeholder:"ID|SLUG" help:"Filter by category id or slug (repeatable)."`
+	Tag                  []string `name:"tag" sep:"none" placeholder:"ID|SLUG" help:"Filter by tag id or slug (repeatable)."`
+	Tool                 []string `name:"tool" sep:"none" placeholder:"ID|SLUG" help:"Filter by tool id or slug (repeatable)."`
+	Food                 []string `name:"food" sep:"none" placeholder:"ID|SLUG" help:"Filter by food id or slug (repeatable)."`
+	Household            []string `name:"household" sep:"none" placeholder:"ID|SLUG" help:"Filter by household id or slug (repeatable)."`
 	Cookbook             *string  `name:"cookbook" placeholder:"ID|SLUG" help:"Only recipes of this cookbook."`
 	RequireAllCategories *bool    `name:"require-all-categories" help:"Match every given category instead of any."`
 	RequireAllTags       *bool    `name:"require-all-tags" help:"Match every given tag instead of any."`
@@ -102,16 +100,8 @@ func (c *RecipeListCmd) Run(env *cmdutil.Env) error {
 	if c.Cookbook != nil {
 		filters.Set("cookbook", *c.Cookbook)
 	}
-	addQuery := func(_ context.Context, req *http.Request) error {
-		q := req.URL.Query()
-		for k, vs := range filters {
-			q[k] = vs
-		}
-		req.URL.RawQuery = q.Encode()
-		return nil
-	}
 	return env.PrintPages(&c.PageFlags, func(edit mealie.RequestEditorFn) (*http.Response, error) {
-		return env.Client().GetAllApiExploreGroupsGroupSlugRecipesGet(env.Ctx, c.slug, p, addQuery, edit)
+		return env.Client().GetAllApiExploreGroupsGroupSlugRecipesGet(env.Ctx, c.slug, p, cmdutil.AddQuery(filters), edit)
 	})
 }
 
@@ -433,7 +423,7 @@ func (c *CookbookGetCmd) OperationIDs() []string {
 // Run builds the request by hand: the generated method takes an anonymous union struct for item_id that cannot be
 // constructed outside the mealie package, and the runtime panics when styling it.
 func (c *CookbookGetCmd) Run(env *cmdutil.Env) error {
-	return env.Print(get(env, "/api/explore/groups/"+url.PathEscape(c.slug)+"/cookbooks/"+url.PathEscape(c.ID)))
+	return env.Print(env.Get("/api/explore/groups/" + url.PathEscape(c.slug) + "/cookbooks/" + url.PathEscape(c.ID)))
 }
 
 // HouseholdCmd is "mealie explore household".
@@ -476,19 +466,4 @@ func (c *HouseholdGetCmd) OperationIDs() []string {
 
 func (c *HouseholdGetCmd) Run(env *cmdutil.Env) error {
 	return env.Print(env.Client().GetHouseholdApiExploreGroupsGroupSlugHouseholdsHouseholdSlugGet(env.Ctx, c.slug, c.HouseholdSlug, nil))
-}
-
-// get sends a GET through the configured client (base URL, auth and language editors, timeout, verbose log).
-func get(env *cmdutil.Env, path string) (*http.Response, error) {
-	c := env.Client()
-	req, err := http.NewRequestWithContext(env.Ctx, http.MethodGet, strings.TrimSuffix(c.Server, "/")+path, nil)
-	if err != nil {
-		return nil, cmdutil.Internalf("building request: %v", err)
-	}
-	for _, edit := range c.RequestEditors {
-		if err := edit(env.Ctx, req); err != nil {
-			return nil, err
-		}
-	}
-	return c.Client.Do(req)
 }

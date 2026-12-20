@@ -126,7 +126,7 @@ func (c *LabelSettingsCmd) Run(env *cmdutil.Env) error {
 	if err := env.RequireAuth(); err != nil {
 		return err
 	}
-	body, err := arrayBody(env, &c.DataFlags)
+	body, err := c.DataFlags.ArrayBody(env)
 	if err != nil {
 		return err
 	}
@@ -160,7 +160,7 @@ func (c *AddRecipesCmd) Run(env *cmdutil.Env) error {
 		body = items
 	default:
 		var err error
-		if body, err = arrayBody(env, &c.DataFlags); err != nil {
+		if body, err = c.DataFlags.ArrayBody(env); err != nil {
 			return err
 		}
 	}
@@ -319,7 +319,7 @@ func (c *ItemCreateManyCmd) Run(env *cmdutil.Env) error {
 	if err := env.RequireAuth(); err != nil {
 		return err
 	}
-	body, err := arrayBody(env, &c.DataFlags)
+	body, err := c.DataFlags.ArrayBody(env)
 	if err != nil {
 		return err
 	}
@@ -364,7 +364,7 @@ func (c *ItemUpdateManyCmd) Run(env *cmdutil.Env) error {
 	if err := env.RequireAuth(); err != nil {
 		return err
 	}
-	body, err := arrayBody(env, &c.DataFlags)
+	body, err := c.DataFlags.ArrayBody(env)
 	if err != nil {
 		return err
 	}

@@ -55,7 +55,7 @@ func (c *WebhookListCmd) Run(env *cmdutil.Env) error {
 	if err := env.RequireAuth(); err != nil {
 		return err
 	}
-	return listPages(env, &c.PageFlags, env.Client().GetAllApiHouseholdsWebhooksGet)
+	return cmdutil.ListPages(env, &c.PageFlags, env.Client().GetAllApiHouseholdsWebhooksGet)
 }
 
 // WebhookGetCmd is "mealie household webhook get <id>".

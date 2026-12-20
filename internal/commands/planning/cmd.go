@@ -1,13 +1,6 @@
 // Package planning implements "mealie mealplan", "mealie list" (shopping lists) and "mealie cookbook".
 package planning
 
-import (
-	"net/http"
-	"net/url"
-
-	"github.com/damione1/mealie-cli/internal/cmdutil"
-)
-
 // MealplanCmd is the "mealie mealplan" command group.
 type MealplanCmd struct {
 	List    MealplanListCmd    `cmd:"" help:"List meal plan entries."`
@@ -45,43 +38,4 @@ type CookbookCmd struct {
 	UpdateMany CookbookUpdateManyCmd `cmd:"" name:"update-many" help:"Update several cookbooks from a JSON array."`
 	Delete     CookbookDeleteCmd     `cmd:"" help:"Delete a cookbook."`
 	Pdf        CookbookPdfCmd        `cmd:"" help:"Download a cookbook as PDF."`
-}
-
-// arrayBody returns the --data body of bulk endpoints, which take a JSON array and have no field flags.
-func arrayBody(env *cmdutil.Env, d *cmdutil.DataFlags) (any, error) {
-	if !d.HasData() {
-		return nil, cmdutil.Usagef("this command needs a JSON array in --data or --file")
-	}
-	body, err := d.Body(env, nil)
-	if err != nil {
-		return nil, err
-	}
-	if _, ok := body.([]any); !ok {
-		return nil, cmdutil.Usagef("this command needs a JSON array in --data or --file")
-	}
-	return body, nil
-}
-
-// get sends a GET through the configured client. It is used where the generated method takes an anonymous union
-// path parameter that cannot be built outside the mealie package (cookbook id or slug).
-func get(env *cmdutil.Env, path string) (*http.Response, error) {
-	c := env.Client()
-	base, err := url.Parse(c.Server)
-	if err != nil {
-		return nil, cmdutil.Configf("invalid server URL: %v", err)
-	}
-	u, err := base.Parse("." + path)
-	if err != nil {
-		return nil, cmdutil.Internalf("building URL: %v", err)
-	}
-	req, err := http.NewRequestWithContext(env.Ctx, http.MethodGet, u.String(), nil)
-	if err != nil {
-		return nil, cmdutil.Internalf("building request: %v", err)
-	}
-	for _, edit := range c.RequestEditors {
-		if err := edit(env.Ctx, req); err != nil {
-			return nil, err
-		}
-	}
-	return c.Client.Do(req)
 }

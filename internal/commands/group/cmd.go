@@ -3,13 +3,9 @@
 package group
 
 import (
-	"context"
-	"net/http"
 	"net/url"
-	"strings"
 
 	"github.com/damione1/mealie-cli/internal/cmdutil"
-	"github.com/damione1/mealie-cli/internal/mealie"
 )
 
 // Cmd is the "mealie group" command group.
@@ -55,7 +51,7 @@ func (c *MembersCmd) Run(env *cmdutil.Env) error {
 	if err := env.RequireAuth(); err != nil {
 		return err
 	}
-	return listPages(env, &c.PageFlags, env.Client().GetGroupMembersApiGroupsMembersGet)
+	return cmdutil.ListPages(env, &c.PageFlags, env.Client().GetGroupMembersApiGroupsMembersGet)
 }
 
 // MemberCmd is "mealie group member <username-or-id>".
@@ -67,25 +63,13 @@ func (c *MemberCmd) OperationIDs() []string {
 	return []string{"get_group_member_api_groups_members__username_or_id__get"}
 }
 
-// Run sends the request through the members list method with the path extended by one segment: the generated
-// method for this operation takes its path parameter as a union struct that cannot be built outside package mealie.
+// Run uses env.Get: the generated method takes its path parameter as a union struct that cannot be built outside
+// package mealie.
 func (c *MemberCmd) Run(env *cmdutil.Env) error {
 	if err := env.RequireAuth(); err != nil {
 		return err
 	}
-	return env.Print(env.Client().GetGroupMembersApiGroupsMembersGet(env.Ctx, nil, appendPathSegment(c.UsernameOrID)))
-}
-
-func appendPathSegment(seg string) mealie.RequestEditorFn {
-	return func(_ context.Context, req *http.Request) error {
-		p := strings.TrimSuffix(req.URL.EscapedPath(), "/") + "/" + url.PathEscape(seg)
-		unescaped, err := url.PathUnescape(p)
-		if err != nil {
-			return err
-		}
-		req.URL.Path, req.URL.RawPath = unescaped, p
-		return nil
-	}
+	return env.Print(env.Get("/api/groups/members/" + url.PathEscape(c.UsernameOrID)))
 }
 
 // StorageCmd is "mealie group storage".
@@ -173,15 +157,4 @@ func (c *MigrateCmd) Run(env *cmdutil.Env) error {
 		return err
 	}
 	return env.Print(env.Client().StartDataMigrationApiGroupsMigrationsPostWithBody(env.Ctx, nil, ct, body))
-}
-
-// listPages fills the generated params from the page flags and prints one page or every page.
-func listPages[P any](env *cmdutil.Env, p *cmdutil.PageFlags, list func(ctx context.Context, params *P, edits ...mealie.RequestEditorFn) (*http.Response, error)) error {
-	params := new(P)
-	if err := p.Fill(params); err != nil {
-		return err
-	}
-	return env.PrintPages(p, func(edit mealie.RequestEditorFn) (*http.Response, error) {
-		return list(env.Ctx, params, edit)
-	})
 }

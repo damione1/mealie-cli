@@ -25,7 +25,7 @@ func (c *HouseholdListCmd) Run(env *cmdutil.Env) error {
 	if err := env.RequireAuth(); err != nil {
 		return err
 	}
-	return listPages(env, &c.PageFlags, env.Client().GetAllHouseholdsApiGroupsHouseholdsGet)
+	return cmdutil.ListPages(env, &c.PageFlags, env.Client().GetAllHouseholdsApiGroupsHouseholdsGet)
 }
 
 // HouseholdGetCmd is "mealie group household get <household-slug>".

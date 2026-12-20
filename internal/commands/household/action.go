@@ -46,7 +46,7 @@ func (c *ActionListCmd) Run(env *cmdutil.Env) error {
 	if err := env.RequireAuth(); err != nil {
 		return err
 	}
-	return listPages(env, &c.PageFlags, env.Client().GetAllApiHouseholdsRecipeActionsGet)
+	return cmdutil.ListPages(env, &c.PageFlags, env.Client().GetAllApiHouseholdsRecipeActionsGet)
 }
 
 // ActionGetCmd is "mealie household action get <id>".
