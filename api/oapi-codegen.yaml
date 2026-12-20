@@ -1,0 +1,7 @@
+package: mealie
+generate:
+  models: true
+  client: true
+output-options:
+  skip-prune: true
+output: client.gen.go
