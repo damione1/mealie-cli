@@ -103,7 +103,9 @@ func (c *ActionUpdateCmd) Run(env *cmdutil.Env) error {
 	}
 	client := env.Client()
 	return env.Update(&c.UpdateFlags, c.fields(),
-		func() (*http.Response, error) { return client.GetOneApiHouseholdsRecipeActionsItemIdGet(env.Ctx, c.ID, nil) },
+		func() (*http.Response, error) {
+			return client.GetOneApiHouseholdsRecipeActionsItemIdGet(env.Ctx, c.ID, nil)
+		},
 		func(body io.Reader) (*http.Response, error) {
 			return client.UpdateOneApiHouseholdsRecipeActionsItemIdPutWithBody(env.Ctx, c.ID, nil, cmdutil.JSON, body)
 		})
