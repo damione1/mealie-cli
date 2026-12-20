@@ -16,6 +16,9 @@ import (
 
 const modulePrefix = "github.com/damione1/mealie-cli/"
 
+// specOperations is the number of operations in api/openapi.json.
+const specOperations = 288
+
 type mapEntry struct {
 	Command     string `json:"command"`
 	OperationID string `json:"operationId"`
@@ -83,23 +86,13 @@ func collectLeaves(t *testing.T) []leaf {
 	return out
 }
 
-// checkCoverage compares the leaves of one work package with the command map. skip is true when the work package's
-// packages implement no operation yet (still stubs); WP0 never skips.
-func checkCoverage(wp string, entries []mapEntry, leaves []leaf) (skip bool, errs []string) {
+// checkCoverage compares the leaves of one work package with the command map.
+func checkCoverage(wp string, entries []mapEntry, leaves []leaf) (errs []string) {
 	pkgs := map[string]bool{}
 	for _, e := range entries {
 		if e.WorkPackage == wp {
 			pkgs[e.Package] = true
 		}
-	}
-	implemented := 0
-	for _, l := range leaves {
-		if pkgs[l.Package] {
-			implemented += len(l.IDs)
-		}
-	}
-	if implemented == 0 && wp != "WP0" {
-		return true, nil
 	}
 
 	byID := map[string]mapEntry{}
@@ -150,12 +143,11 @@ func checkCoverage(wp string, entries []mapEntry, leaves []leaf) (skip bool, err
 		}
 	}
 	sort.Strings(errs)
-	return false, errs
+	return errs
 }
 
 // TestCoverage checks every operation of the command map is implemented exactly once, at the mapped command, by
 // a type in the mapped package. Run one work package with go test ./internal/cli -run 'TestCoverage/WP3'.
-// A work package whose packages implement no operation yet is skipped; WP8 removes that escape.
 func TestCoverage(t *testing.T) {
 	entries := loadMap(t)
 	leaves := collectLeaves(t)
@@ -170,15 +162,22 @@ func TestCoverage(t *testing.T) {
 	sort.Strings(names)
 	for _, wp := range names {
 		t.Run(wp, func(t *testing.T) {
-			skip, errs := checkCoverage(wp, entries, leaves)
-			if skip {
-				t.Skipf("%s implements no operation yet (stub)", wp)
-			}
-			for _, e := range errs {
+			for _, e := range checkCoverage(wp, entries, leaves) {
 				t.Error(e)
 			}
 		})
 	}
+	t.Run("All", func(t *testing.T) {
+		implemented := map[string]bool{}
+		for _, l := range leaves {
+			for _, id := range l.IDs {
+				implemented[id] = true
+			}
+		}
+		if len(entries) != specOperations || len(implemented) != specOperations {
+			t.Errorf("command map has %d operations, commands implement %d, spec has %d", len(entries), len(implemented), specOperations)
+		}
+	})
 	t.Run("Local", func(t *testing.T) {
 		for _, l := range leaves {
 			if l.Local && l.API {
@@ -202,35 +201,31 @@ func TestCheckCoverageDetectsMistakes(t *testing.T) {
 		{Path: "tag get", Package: "internal/commands/catalog", IDs: []string{"get_tag"}, API: true},
 	}
 	cases := []struct {
-		name     string
-		wp       string
-		leaves   []leaf
-		wantSkip bool
-		wantErr  string
+		name    string
+		wp      string
+		leaves  []leaf
+		wantErr string
 	}{
-		{"complete", "WP3", good, false, ""},
-		{"stub skipped", "WP3", []leaf{{Path: "tag", Package: "internal/commands/catalog"}}, true, ""},
-		{"WP0 never skips", "WP0", nil, false, "info (mealie app info): not implemented"},
-		{"partial", "WP3", good[:1], false, "get_tag (mealie tag get): not implemented"},
+		{"complete", "WP3", good, ""},
+		{"stub", "WP3", []leaf{{Path: "tag", Package: "internal/commands/catalog", Local: true}}, "list_tags (mealie tag list): not implemented"},
+		{"missing package", "WP0", nil, "info (mealie app info): not implemented"},
+		{"partial", "WP3", good[:1], "get_tag (mealie tag get): not implemented"},
 		{"wrong path", "WP3", []leaf{good[0], {Path: "tag show", Package: "internal/commands/catalog", IDs: []string{"get_tag"}, API: true}},
-			false, "implemented at 'mealie tag show'"},
+			"implemented at 'mealie tag show'"},
 		{"wrong package", "WP3", []leaf{good[0], {Path: "tag get", Package: "internal/commands/other", IDs: []string{"get_tag"}, API: true}},
-			false, "implemented in internal/commands/other"},
+			"implemented in internal/commands/other"},
 		{"duplicate", "WP3", append([]leaf{{Path: "tag list", Package: "internal/commands/catalog", IDs: []string{"get_tag"}, API: true}}, good...),
-			false, "get_tag: implemented 2 times"},
+			"get_tag: implemented 2 times"},
 		{"unknown operation", "WP3", append([]leaf{{Path: "tag x", Package: "internal/commands/catalog", IDs: []string{"nope"}, API: true}}, good...),
-			false, "operation nope is not in the command map"},
+			"operation nope is not in the command map"},
 		{"foreign operation", "WP3", append([]leaf{{Path: "tag x", Package: "internal/commands/catalog", IDs: []string{"info"}, API: true}}, good...),
-			false, "operation info belongs to WP0"},
+			"operation info belongs to WP0"},
 		{"leaf without interface", "WP3", append([]leaf{{Path: "tag x", Package: "internal/commands/catalog"}}, good...),
-			false, "neither cmdutil.Operation nor cmdutil.Local"},
+			"neither cmdutil.Operation nor cmdutil.Local"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			skip, errs := checkCoverage(c.wp, entries, c.leaves)
-			if skip != c.wantSkip {
-				t.Fatalf("skip = %v", skip)
-			}
+			errs := checkCoverage(c.wp, entries, c.leaves)
 			joined := strings.Join(errs, "\n")
 			if c.wantErr == "" && len(errs) > 0 {
 				t.Errorf("unexpected errors:\n%s", joined)
