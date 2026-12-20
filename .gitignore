@@ -1,0 +1,4 @@
+/mealie
+/dist/
+.env
+*.local
