@@ -3,6 +3,7 @@ module github.com/damione1/mealie-cli
 go 1.25
 
 require (
+	github.com/alecthomas/kong v1.17.0
 	github.com/joho/godotenv v1.5.1
 	github.com/oapi-codegen/runtime v1.8.0
 	gopkg.in/yaml.v3 v3.0.1
