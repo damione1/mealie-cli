@@ -41,7 +41,7 @@ func Execute(root any, args []string, io IO, opts ...kong.Option) (code int) {
 		kong.Writers(io.Stdout, io.Stderr),
 		kong.Exit(func(c int) { panic(exitPanic(c)) }),
 		kong.UsageOnError(),
-		kong.ConfigureHelp(kong.HelpOptions{Compact: true}),
+		kong.ConfigureHelp(kong.HelpOptions{Compact: true, NoExpandSubcommands: true}),
 		kong.Bind(env),
 	}
 	parser, err := kong.New(root, append(base, opts...)...)

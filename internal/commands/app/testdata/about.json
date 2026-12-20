@@ -1,0 +1,15 @@
+{
+  "production": true,
+  "version": "v3.33.0",
+  "demoStatus": false,
+  "allowSignup": false,
+  "allowPasswordLogin": true,
+  "defaultGroupSlug": "home",
+  "defaultHouseholdSlug": "family",
+  "enableOidc": false,
+  "oidcRedirect": false,
+  "oidcProviderName": "OAuth",
+  "enableOpenai": false,
+  "enableOpenaiImageServices": false,
+  "tokenTime": 48
+}

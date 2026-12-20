@@ -173,6 +173,14 @@ func TestNormalizeURL(t *testing.T) {
 	}
 }
 
+func TestInvalidURLSource(t *testing.T) {
+	_, err := Resolve(Options{FlagConfig: filepath.Join(t.TempDir(), "c.yaml"), FlagURL: "nope", Getenv: env(nil)})
+	ue, ok := err.(*InvalidURLError)
+	if !ok || ue.Source != SourceFlag {
+		t.Errorf("got %v", err)
+	}
+}
+
 func TestMaskKey(t *testing.T) {
 	if got := MaskKey("abcdefgh"); got != "abcd***" {
 		t.Error(got)

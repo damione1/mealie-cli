@@ -70,6 +70,16 @@ func (o Options) getenv(k string) string {
 	return o.Getenv(k)
 }
 
+// InvalidURLError reports a URL that failed NormalizeURL, with where it came from.
+type InvalidURLError struct {
+	Source Source
+	Err    error
+}
+
+func (e *InvalidURLError) Error() string { return fmt.Sprintf("%v (from %s)", e.Err, e.Source) }
+
+func (e *InvalidURLError) Unwrap() error { return e.Err }
+
 // Path returns the config file path: --config, then $MEALIE_CONFIG, then $XDG_CONFIG_HOME/mealie-cli/config.yaml,
 // then ~/.config/mealie-cli/config.yaml. os.UserConfigDir is not used because it points to
 // ~/Library/Application Support on macOS.
@@ -119,7 +129,7 @@ func Resolve(o Options) (*Settings, error) {
 	if s.URL != "" {
 		u, err := NormalizeURL(s.URL)
 		if err != nil {
-			return nil, fmt.Errorf("%s (from %s): %w", EnvURL, s.URLSource, err)
+			return nil, &InvalidURLError{Source: s.URLSource, Err: err}
 		}
 		s.URL = u
 	}

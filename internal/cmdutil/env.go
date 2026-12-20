@@ -2,6 +2,7 @@ package cmdutil
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -68,7 +69,11 @@ func (e *Env) Settings() (*config.Settings, error) {
 	if !e.resolved {
 		e.resolved = true
 		e.settings, e.settingsErr = config.Resolve(e.ConfigOptions())
-		if e.settingsErr != nil {
+		var ue *config.InvalidURLError
+		switch {
+		case errors.As(e.settingsErr, &ue) && ue.Source == config.SourceFlag:
+			e.settingsErr = Usagef("--url: %v", ue.Err)
+		case e.settingsErr != nil:
 			e.settingsErr = Configf("%v", e.settingsErr)
 		}
 	}
