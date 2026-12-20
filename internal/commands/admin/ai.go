@@ -7,6 +7,7 @@ import (
 	"github.com/alecthomas/kong"
 
 	"github.com/damione1/mealie-cli/internal/cmdutil"
+	"github.com/damione1/mealie-cli/internal/commands/groupai"
 	"github.com/damione1/mealie-cli/internal/mealie"
 )
 
@@ -83,30 +84,8 @@ func (c *AIPromptDeleteCmd) Run(env *cmdutil.Env, g groupID) error {
 type AIProviderCmd struct {
 	Get    AIProviderGetCmd    `cmd:"" help:"Get an AI provider."`
 	Create AIProviderCreateCmd `cmd:"" help:"Create an AI provider."`
-	Update AIProviderUpdateCmd `cmd:"" help:"Update an AI provider (read, merge, write)."`
+	Update AIProviderUpdateCmd `cmd:"" help:"Update an AI provider (read, merge, write). The API never returns the key, so pass --key-stdin again if the server clears it."`
 	Delete AIProviderDeleteCmd `cmd:"" help:"Delete an AI provider."`
-}
-
-// ProviderFields are the field flags shared by provider create and update. The names avoid the global
-// --api-key and --timeout flags.
-type ProviderFields struct {
-	Name                *string `name:"name" help:"Provider name."`
-	BaseURL             *string `name:"base-url" placeholder:"URL" help:"OpenAI compatible API base URL."`
-	Model               *string `name:"model" help:"Model name."`
-	RequestTimeout      *int    `name:"request-timeout" placeholder:"SECONDS" help:"Timeout of requests to the provider, in seconds."`
-	ProviderAPIKeyStdin bool    `name:"provider-api-key-stdin" help:"Read the provider API key from stdin."`
-}
-
-func (p *ProviderFields) fields(env *cmdutil.Env, d *cmdutil.DataFlags) (cmdutil.Fields, error) {
-	f := cmdutil.Fields{"name": p.Name, "baseUrl": p.BaseURL, "model": p.Model, "timeout": p.RequestTimeout}
-	if p.ProviderAPIKeyStdin {
-		key, err := readSecretStdin(env, d, "provider-api-key-stdin")
-		if err != nil {
-			return nil, err
-		}
-		f["apiKey"] = key
-	}
-	return f, nil
 }
 
 // AIProviderGetCmd is "mealie admin ai provider get <provider-id>".
@@ -127,7 +106,7 @@ func (c *AIProviderGetCmd) Run(env *cmdutil.Env, g groupID) error {
 // AIProviderCreateCmd is "mealie admin ai provider create".
 type AIProviderCreateCmd struct {
 	cmdutil.DataFlags
-	ProviderFields
+	groupai.ProviderFields
 }
 
 func (c *AIProviderCreateCmd) OperationIDs() []string {
@@ -135,7 +114,7 @@ func (c *AIProviderCreateCmd) OperationIDs() []string {
 }
 
 func (c *AIProviderCreateCmd) Run(env *cmdutil.Env, g groupID) error {
-	fields, err := c.fields(env, &c.DataFlags)
+	fields, err := c.Fields(env, &c.DataFlags)
 	if err != nil {
 		return err
 	}
@@ -148,7 +127,7 @@ func (c *AIProviderCreateCmd) Run(env *cmdutil.Env, g groupID) error {
 type AIProviderUpdateCmd struct {
 	ProviderID string `arg:"" name:"provider-id" help:"Provider id."`
 	cmdutil.UpdateFlags
-	ProviderFields
+	groupai.ProviderFields
 }
 
 func (c *AIProviderUpdateCmd) OperationIDs() []string {
@@ -156,7 +135,7 @@ func (c *AIProviderUpdateCmd) OperationIDs() []string {
 }
 
 func (c *AIProviderUpdateCmd) Run(env *cmdutil.Env, g groupID) error {
-	fields, err := c.fields(env, &c.DataFlags)
+	fields, err := c.Fields(env, &c.DataFlags)
 	if err != nil {
 		return err
 	}

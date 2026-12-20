@@ -4,7 +4,6 @@ package admin
 import (
 	"io"
 	"net/http"
-	"strings"
 
 	"github.com/damione1/mealie-cli/internal/cmdutil"
 	"github.com/damione1/mealie-cli/internal/mealie"
@@ -52,22 +51,6 @@ func update(env *cmdutil.Env, u *cmdutil.UpdateFlags, fields cmdutil.Fields, get
 	return env.Update(u, fields,
 		func() (*http.Response, error) { return get(c) },
 		func(body io.Reader) (*http.Response, error) { return put(c, body) })
-}
-
-// readSecretStdin reads a secret passed on stdin, so it never shows in the process list.
-func readSecretStdin(env *cmdutil.Env, d *cmdutil.DataFlags, flag string) (*string, error) {
-	if d.Data == "-" {
-		return nil, cmdutil.Usagef("--%s and --data - both read stdin, use --data @FILE or --file", flag)
-	}
-	b, err := io.ReadAll(env.Stdin)
-	if err != nil {
-		return nil, cmdutil.Internalf("reading stdin: %v", err)
-	}
-	s := strings.TrimRight(string(b), "\r\n")
-	if s == "" {
-		return nil, cmdutil.Usagef("--%s: stdin is empty", flag)
-	}
-	return &s, nil
 }
 
 // AboutCmd is "mealie admin about".

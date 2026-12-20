@@ -85,3 +85,20 @@ func ReadText(env *Env, v string) (string, error) {
 	}
 	return v, nil
 }
+
+// SecretStdin reads a secret (password, provider key) from stdin, so it never shows in the process list. flag names
+// the flag that asked for it, in errors. Stdin can only be read once, so --data - is refused alongside it.
+func (d *DataFlags) SecretStdin(env *Env, flag string) (*string, error) {
+	if d.Data == "-" {
+		return nil, Usagef("--%s and --data - both read stdin, use --data @FILE or --file", flag)
+	}
+	b, err := io.ReadAll(env.Stdin)
+	if err != nil {
+		return nil, Internalf("reading stdin: %v", err)
+	}
+	s := strings.TrimRight(string(b), "\r\n")
+	if s == "" {
+		return nil, Usagef("--%s: stdin is empty", flag)
+	}
+	return &s, nil
+}

@@ -310,7 +310,7 @@ func (c *UserCreateCmd) OperationIDs() []string { return []string{"create_one_ap
 func (c *UserCreateCmd) Run(env *cmdutil.Env) error {
 	fields := c.fields()
 	if c.PasswordStdin {
-		pw, err := readSecretStdin(env, &c.DataFlags, "password-stdin")
+		pw, err := c.DataFlags.SecretStdin(env, "password-stdin")
 		if err != nil {
 			return err
 		}

@@ -134,7 +134,7 @@ func TestProviderAPIKeyStdin(t *testing.T) {
 		"name": "openai", "model": "gpt", "apiKey": "sk-test",
 	}).Reply(200, `{"id":"p1"}`)
 	r := testutil.RunWith(t, &admin.Cmd{}, testutil.Options{Server: srv, Stdin: "sk-test\n"},
-		"ai", "--group-id", groupID, "provider", "create", "--name", "openai", "--model", "gpt", "--provider-api-key-stdin")
+		"ai", "--group-id", groupID, "provider", "create", "--name", "openai", "--model", "gpt", "--key-stdin")
 	if r.Exit != 0 {
 		t.Fatalf("exit %d: %s", r.Exit, r.Stderr)
 	}

@@ -4,7 +4,6 @@ package groupai
 import (
 	"io"
 	"net/http"
-	"strings"
 
 	"github.com/damione1/mealie-cli/internal/cmdutil"
 )
@@ -98,7 +97,8 @@ type ProviderFields struct {
 	KeyStdin       bool              `name:"key-stdin" help:"Read the provider API key from stdin."`
 }
 
-func (p *ProviderFields) fields(env *cmdutil.Env) (cmdutil.Fields, error) {
+// Fields returns the body fields of the set flags. d is the command's --data, checked so stdin is read only once.
+func (p *ProviderFields) Fields(env *cmdutil.Env, d *cmdutil.DataFlags) (cmdutil.Fields, error) {
 	f := cmdutil.Fields{
 		"name":           p.Name,
 		"model":          p.Model,
@@ -110,17 +110,14 @@ func (p *ProviderFields) fields(env *cmdutil.Env) (cmdutil.Fields, error) {
 		f["baseUrl"] = idOrNull(p.BaseURL)
 	}
 	if p.KeyStdin {
-		b, err := io.ReadAll(env.Stdin)
+		key, err := d.SecretStdin(env, "key-stdin")
 		if err != nil {
-			return nil, cmdutil.Internalf("reading stdin: %v", err)
+			return nil, err
 		}
-		key := strings.TrimRight(string(b), "\r\n")
-		f["apiKey"] = &key
+		f["apiKey"] = key
 	}
 	return f, nil
 }
-
-func (p *ProviderFields) usesStdin() bool { return p.KeyStdin }
 
 func (p *ProviderFields) set() bool {
 	return p.Name != nil || p.BaseURL != nil || p.Model != nil || p.RequestTimeout != nil ||
@@ -137,13 +134,6 @@ func stringMap(m map[string]string) map[string]any {
 		out[k] = v
 	}
 	return out
-}
-
-func checkStdin(d *cmdutil.DataFlags, p *ProviderFields) error {
-	if p.usesStdin() && d.Data == "-" {
-		return cmdutil.Usagef("--key-stdin and --data - both read stdin, use --data @FILE")
-	}
-	return nil
 }
 
 // ProviderGetCmd is "mealie group ai provider get <provider-id>".
@@ -176,10 +166,7 @@ func (c *ProviderCreateCmd) Run(env *cmdutil.Env) error {
 	if err := env.RequireAuth(); err != nil {
 		return err
 	}
-	if err := checkStdin(&c.DataFlags, &c.ProviderFields); err != nil {
-		return err
-	}
-	f, err := c.fields(env)
+	f, err := c.Fields(env, &c.DataFlags)
 	if err != nil {
 		return err
 	}
@@ -205,10 +192,7 @@ func (c *ProviderUpdateCmd) Run(env *cmdutil.Env) error {
 	if err := env.RequireAuth(); err != nil {
 		return err
 	}
-	if err := checkStdin(&c.DataFlags, &c.ProviderFields); err != nil {
-		return err
-	}
-	f, err := c.fields(env)
+	f, err := c.Fields(env, &c.DataFlags)
 	if err != nil {
 		return err
 	}
@@ -262,10 +246,7 @@ func (c *ProviderTestCmd) Run(env *cmdutil.Env) error {
 	if err := env.RequireAuth(); err != nil {
 		return err
 	}
-	if err := checkStdin(&c.DataFlags, &c.ProviderFields); err != nil {
-		return err
-	}
-	f, err := c.fields(env)
+	f, err := c.Fields(env, &c.DataFlags)
 	if err != nil {
 		return err
 	}
