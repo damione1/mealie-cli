@@ -53,17 +53,152 @@ Highest precedence first:
 
 ## Usage
 
+Commands are grouped by noun: `mealie <group> <command>`. Run `mealie --help`, `mealie <group> --help` or
+`mealie <group> <command> --help` for every flag. The examples below use placeholder ids and slugs.
+
+### Server and configuration
+
 ```sh
 mealie app info                                  # server version and settings
 mealie app logo --out logo.png                   # binary responses need --out (or a pipe)
-mealie recipe list --search pasta --per-page 10
-mealie tag list --all -o table                   # every page, as a table
-mealie list item update ITEM_ID --checked        # tick a shopping list item
-mealie --help                                    # all command groups
+mealie config show                               # effective URL and masked key, with their sources
 ```
 
-Status: `setup`, `config` and `app` are implemented; the other command groups are declared and being filled in
-(see the work packages in [PLAN.md](PLAN.md)).
+### Authentication and account
+
+```sh
+printf '%s' "$PASSWORD" | mealie auth login --username cook --password-stdin   # prints a token, saves nothing
+mealie account show                              # the authenticated user
+mealie account favorites
+mealie account token create ci-agent             # prints the new API token once
+mealie account password forgot --email cook@example.com
+mealie user rating set USER_ID pasta-carbonara --rating 5 --favorite
+mealie user favorite list USER_ID
+```
+
+### Recipes
+
+```sh
+mealie recipe list --search pasta --per-page 10
+mealie recipe list --tag quick --tag vegan --require-all-tags -o table
+mealie recipe get pasta-carbonara
+mealie recipe create --name "Pasta carbonara"    # prints the new slug
+mealie recipe patch pasta-carbonara --rating 5 --total-time "30 minutes"
+mealie recipe update pasta-carbonara --data @recipe.json   # read, merge, write
+mealie recipe import url https://recipes.example.com/carbonara --include-tags
+mealie recipe import url https://recipes.example.com/carbonara --stream   # NDJSON progress events
+mealie recipe import html --html @page.html --source-url https://recipes.example.com/carbonara
+mealie recipe image upload pasta-carbonara photo.jpg
+mealie recipe export pdf pasta-carbonara --out carbonara.pdf
+mealie recipe parse ingredient "2 cups flour"
+mealie recipe bulk delete --recipe old-recipe --recipe older-recipe --yes
+mealie recipe last-made pasta-carbonara
+```
+
+Comments, timeline events and share tokens:
+
+```sh
+mealie recipe comment list --recipe pasta-carbonara
+mealie recipe comment create --recipe-id RECIPE_ID --text "Less salt next time"
+mealie recipe timeline create --recipe-id RECIPE_ID --subject "Cooked for friends" --event-type info
+mealie recipe share create --recipe-id RECIPE_ID
+mealie recipe share zip SHARE_TOKEN --out carbonara.zip
+```
+
+### Media downloads
+
+```sh
+mealie media recipe-image RECIPE_ID original.webp --out carbonara.webp
+mealie media recipe-asset RECIPE_ID notes.pdf --out notes.pdf
+mealie media download --token FILE_TOKEN --out backup.zip   # tokens come from admin backup get or recipe bulk export-download
+```
+
+### Public browsing (explore)
+
+`explore` reads a group's public content without an API key. The group slug is a flag on `explore` or
+`MEALIE_GROUP_SLUG`.
+
+```sh
+mealie explore --group home recipe list --search soup
+mealie explore --group home recipe get pasta-carbonara
+mealie explore --group home cookbook list
+```
+
+### Foods, units, labels, tags, categories and tools
+
+```sh
+mealie food list --search tomato --all -o table
+mealie food create --name tomato --plural-name tomatoes
+mealie food merge --from DUPLICATE_ID --to KEEP_ID
+mealie food seed --locale en-US
+mealie unit create --name gram --abbreviation g --use-abbreviation
+mealie label create --name Produce --color "#4caf50"
+mealie tag list --all -o table                   # every page, as a table
+mealie tag get-by-slug quick
+mealie category empty                            # categories without recipes
+mealie tool create --name "Dutch oven"
+```
+
+### Meal plans, shopping lists and cookbooks
+
+```sh
+mealie mealplan today
+mealie mealplan list --start-date 2026-01-05 --end-date 2026-01-11 -o table
+mealie mealplan create --date 2026-01-05 --entry-type dinner --recipe-id RECIPE_ID
+mealie mealplan rule create --day monday --entry-type dinner --query-filter-string 'tags.slug IN ["quick"]'
+mealie mealplan ical feed ICAL_TOKEN --out mealplan.ics
+mealie list list -o table                        # shopping lists (also: mealie shopping list)
+mealie list create --name Groceries
+mealie list add-recipe LIST_ID RECIPE_ID
+mealie list item create --list-id LIST_ID --note "Parmesan" --quantity 1
+mealie list item update ITEM_ID --checked        # tick a shopping list item
+mealie list item delete-many --id ITEM_ID --id OTHER_ITEM_ID --yes
+mealie cookbook create --name "Weeknight dinners" --public --query-filter-string 'tags.slug IN ["quick"]'
+mealie cookbook pdf weeknight-dinners --out cookbook.pdf
+```
+
+### Household
+
+```sh
+mealie household show
+mealie household members --all -o table
+mealie household preferences get
+mealie household invite create --uses 1
+mealie household webhook create --name "Meal plan" --target-url https://hooks.example.com/mealplan --scheduled-time 08:00
+mealie household notifier list
+mealie household action create --title "Send to tablet" --target-url https://kitchen.example.com/open --action-type link
+```
+
+### Group and group AI
+
+```sh
+mealie group show
+mealie group members
+mealie group household list
+mealie group report list --report-type migration
+mealie group migrate export.zip --type mealie_alpha
+mealie group ai settings get                     # also lists the providers
+printf '%s' "$OPENAI_KEY" | mealie group ai provider create --name openai --model gpt-4o --key-stdin
+mealie group ai provider test PROVIDER_ID
+mealie group ai prompt list
+```
+
+### Administration (admin token required)
+
+```sh
+mealie admin about info
+mealie admin about stats
+mealie admin backup list
+mealie admin backup create
+mealie admin backup restore BACKUP_FILE_NAME --yes
+mealie admin maintenance summary
+mealie admin maintenance clean-temp --yes
+mealie admin user list --all -o table
+printf '%s' "$NEW_PASSWORD" | mealie admin user create --username cook --email cook@example.com --password-stdin
+mealie admin user unlock --force
+mealie admin email test --to cook@example.com
+mealie admin ai --group-id GROUP_ID prompt list
+```
 
 Global flags: `-o json|table|raw`, `--compact`, `--lang LOCALE`, `--timeout 30s`, `-v` (logs requests to stderr,
 never bodies or keys).
