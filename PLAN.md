@@ -36,7 +36,7 @@ helpers for request bodies, never to decode responses.
 | oapi-codegen v2.8.2 | Loads the 3.1 spec, generates 2.6 MB / ~66k lines in about 0.4 s. Runs with `GOTOOLCHAIN=local` on go1.25.2. |
 | runtime v1.1.2 | Does not compile against v2.8.2 output (`runtime.StyleParamWithOptions` undefined). |
 | runtime v1.9.x, v1.10.0 | Require go >= 1.26.0. |
-| runtime v1.8.0 | `go build ./...` and `go vet` clean with go 1.25. |
+| runtime v1.8.0 | `go build ./...` and `go vet ./internal/mealie/` clean with go1.25.2 and `GOTOOLCHAIN=local`. |
 | Determinism | Two consecutive runs produce byte-identical output (same sha1). |
 | Coverage | All 288 operationIds produce a `Client` method (393 methods including `WithBody` variants). The Go method name is the CamelCase of the operationId; `api/command-map.json` records it per operation. |
 | `anyOf [T, null]` (698 string, 76 ref, 25 array, 22 number, 15 object, 13 integer) | Collapsed to `*T` pointers with `omitempty`. |
@@ -58,12 +58,19 @@ Known generator limitations and how the CLI handles them:
 
 - `api/openapi.json`: the spec, committed, updated only deliberately (new Mealie version).
 - `api/oapi-codegen.yaml`: generator config (`package: mealie`, `generate: {models: true, client: true}`,
-  `output-options: {skip-prune: true}`, `output: internal/mealie/client.gen.go`).
+  `output-options: {skip-prune: true}`, `output: client.gen.go`).
 - `tools/go.mod`: separate module that pins oapi-codegen v2.8.2 through a `tool` directive, so kin-openapi and the
   other generator dependencies stay out of the main `go.mod`. Verified working:
   `go tool -modfile=tools/go.mod oapi-codegen -config api/oapi-codegen.yaml api/openapi.json`.
-- `internal/mealie/generate.go`: `//go:generate` line running the command above from the repo root (`-modfile`
-  and config paths relative to the package directory).
+- `internal/mealie/generate.go`: holds the directive below. `go generate` runs in the package directory, so every path
+  is relative to `internal/mealie`, and the config's `output:` is relative to that directory too (`output: client.gen.go`).
+  Note that `-o` on the command line does not override `output:` from the config. Verified in scratch with
+  `GOTOOLCHAIN=local go generate ./...`: output lands in `internal/mealie/client.gen.go`, byte-identical to a direct run,
+  and `go build` plus `go vet ./internal/mealie/` pass.
+
+  ```go
+  //go:generate go tool -modfile=../../tools/go.mod oapi-codegen -config ../../api/oapi-codegen.yaml ../../api/openapi.json
+  ```
 - `internal/mealie/client.gen.go`: **committed** (once the foundation lands) so that
   `go install github.com/damione1/mealie-cli/cmd/mealie@latest` works without a generator.
   `make check-generated` regenerates and fails on `git diff --exit-code`.
@@ -159,8 +166,12 @@ func (c *GetCmd) Run(env *cmdutil.Env) error {
 - `OperationIDs()` is mandatory on every API backed leaf (`cmdutil.Operation` interface). Variant commands return
   more than one id. Local commands (`setup`, `config ...`) implement `cmdutil.Local` instead.
 - `Run(env *cmdutil.Env) error` receives the shared runtime through `kong.Bind`. Nothing else is global.
-- Path parameters are positional `arg:""` fields, in path order. Query parameters are flags named in kebab case
-  from the spec name (`perPage` -> `--per-page`, `queryFilter` -> `--query-filter`).
+- The `usage` column of `api/command-map.json` is authoritative for arguments. As a default, path parameters are
+  positional `arg:""` fields in path order, with these exceptions shown in the map: `explore` takes `--group` and
+  `admin ai` takes `--group-id` as flags, and some body or file inputs are positional (`<url>`, `<file>`, `<name>`, `<text>`).
+  Query parameters are flags named in kebab case from the spec name (`perPage` -> `--per-page`).
+  Kong behaviour verified with v1.17.0 in scratch: `mealie list list` and `mealie shopping list` both resolve; a
+  `required:"" env:"MEALIE_GROUP_SLUG"` flag on the `explore` node is enforced and can come from the environment.
 
 ## 5. Configuration and authentication
 
@@ -220,7 +231,10 @@ missing key fails only for operations marked `token` in the command map; `cmduti
   `recipe create --name`, `list item create --list-id --note --quantity --food-id --unit-id`).
 - **Updates.** `update` commands that map to a full replace `PUT` do read, merge, write by default: GET the current
   object, deep merge `--data` and flags, PUT the result. `--replace` sends the body as given without the GET. Bulk
-  `update-many` commands always send the body as given.
+  `update-many` commands always send the body as given. Where the spec has no single item GET for the resource
+  (`user update`, `account password update`, `group ai prompt update`, `admin ai prompt update`, `group|household
+  preferences update`, `household permissions set`, `list label-settings`), the command sends the body as given; for
+  preferences the current object can be fetched with the matching `get` and passed back with `--data`.
 - **Multipart** (10 operations: recipe image and asset upload, zip import, AI import, timeline image, user image,
   group migration, backup upload, admin AI debug): `cmdutil.Multipart` builds the body from file arguments and string
   fields; the form field names come from the spec schemas.
@@ -228,9 +242,14 @@ missing key fails only for operations marked `token` in the command map; `cmduti
 - **Server sent events** (3 operations, selected with `--stream`): `cmdutil.StreamSSE` prints one JSON object per
   event on stdout (NDJSON: `{"event": "...", "data": <parsed JSON or string>}`) and exits non zero if the stream
   reports an error event.
-- **Binary downloads** (PDF, zip, images, assets, iCal, backups, branding logo, exported data): `--out FILE` writes the
-  body and prints `{"path": ..., "bytes": ..., "content_type": ...}`; `--out -` streams to stdout. Without `--out`,
-  binary goes to stdout only when stdout is not a terminal, else exit 2 with a hint.
+- **Binary downloads.** The spec declares no binary response types (file endpoints show `{}` or an empty JSON schema),
+  so `cmdutil.Print` decides by the response `Content-Type`: anything not JSON is treated as a file. Commands whose
+  usage shows `[--out FILE]` (recipe export get and pdf, recipe share zip, cookbook pdf, mealplan ical feed, app logo,
+  all `media` commands) accept `--out FILE` which writes the body and prints `{"path": ..., "bytes": ..., "content_type": ...}`;
+  `--out -` streams to stdout. Without `--out`, binary goes to stdout only when stdout is not a terminal, else exit 2.
+- **File tokens.** `admin backup get` returns a `FileTokenResponse` (JSON) and `recipe bulk export-download` returns
+  JSON too; the file itself is fetched with `mealie media download --token TOKEN --out FILE` (`GET /api/utils/download`).
+  These two commands print the JSON and do not take `--out`.
 - **Pagination.** List commands embed `cmdutil.PageFlags`: `--page`, `--per-page`, `--order-by`,
   `--order-direction`, `--order-by-null-position`, `--query-filter`, `--pagination-seed` where the operation has them,
   plus `--all` which loops pages and prints one object `{"total": N, "items": [...]}`.
@@ -345,8 +364,12 @@ Ownership rules for the parallel phase:
   `api/`, `docs/command-map.md`, `scripts/`, `Makefile`, `README.md` are frozen during the parallel phase. If a WP
   needs a shared helper it writes a local unexported one in its own package and notes it for WP8.
 - No new module dependencies in WP1 to WP7 (WP0 adds all of them).
-- Each WP commits only its own paths, rebases on `origin/main` and pushes. Because file sets are disjoint, rebases
-  never conflict. Commit messages are plain, without AI attribution or trailers.
+- Each agent works in its own git worktree or clone (for example `git worktree add ../mealie-cli-wp3 main`), never in
+  a shared working tree: a shared tree races on the git index, and `go build ./...` would see other agents'
+  half-written packages.
+- Each WP commits only its own paths, then `git pull --rebase origin main` and pushes, retrying the rebase and push
+  if the push is rejected because another WP landed first. File sets are disjoint, so rebases do not conflict.
+  Commit messages are plain, without AI attribution or trailers.
 - Done means: `go build ./...`, `go vet ./...`, `go test ./internal/commands/<pkg>/...` and
   `go test ./internal/cli -run 'TestCoverage/WPn'` all pass.
 
@@ -432,7 +455,8 @@ Commands: `admin about info|check|stats`, `admin backup list|get|create|upload|d
 `admin email check|test`, `admin maintenance summary|storage|clean-images|clean-recipe-folders|clean-temp`,
 `admin group|household|user list|get|create|update|delete`, `admin user reset-token|unlock`,
 `admin ai prompt list|update|delete`, `admin ai provider get|create|update|delete` (all `--group-id`).
-Notes: `--yes` guard on restore, deletes and clean commands; `admin backup get` is a binary download.
+Notes: `--yes` guard on restore, deletes and clean commands; `admin backup get` returns a file token (JSON), the
+backup itself is downloaded with `media download` (WP2).
 
 ### WP8: Integration pass (sequential, after WP1 to WP7)
 

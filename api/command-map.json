@@ -2667,7 +2667,7 @@
     },
     {
       "command": "recipe export get",
-      "usage": "mealie recipe export get <slug> --template NAME",
+      "usage": "mealie recipe export get <slug> --template NAME [--out FILE]",
       "operationId": "get_recipe_as_format_api_recipes__slug__exports_get",
       "goMethod": "GetRecipeAsFormatApiRecipesSlugExportsGet",
       "method": "GET",

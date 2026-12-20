@@ -315,7 +315,7 @@ Positional arguments are path parameters. Query parameters become flags. Command
 | `mealie recipe delete <slug>` | `DELETE /api/recipes/{slug}` | `delete_one_api_recipes__slug__delete` | `DeleteOneApiRecipesSlugDelete` | WP1 | token |
 | `mealie recipe duplicate <slug>` | `POST /api/recipes/{slug}/duplicate` | `duplicate_one_api_recipes__slug__duplicate_post` | `DuplicateOneApiRecipesSlugDuplicatePost` | WP1 | token |
 | `mealie recipe export formats` | `GET /api/recipes/exports` | `get_recipe_formats_and_templates_api_recipes_exports_get` | `GetRecipeFormatsAndTemplatesApiRecipesExportsGet` | WP1 | token |
-| `mealie recipe export get <slug> --template NAME` | `GET /api/recipes/{slug}/exports` | `get_recipe_as_format_api_recipes__slug__exports_get` | `GetRecipeAsFormatApiRecipesSlugExportsGet` | WP1 | token |
+| `mealie recipe export get <slug> --template NAME [--out FILE]` | `GET /api/recipes/{slug}/exports` | `get_recipe_as_format_api_recipes__slug__exports_get` | `GetRecipeAsFormatApiRecipesSlugExportsGet` | WP1 | token |
 | `mealie recipe export pdf <slug> [--out FILE]` | `GET /api/recipes/{slug}/exports/pdf` | `get_recipe_as_pdf_api_recipes__slug__exports_pdf_get` | `GetRecipeAsPdfApiRecipesSlugExportsPdfGet` | WP1 | token |
 | `mealie recipe get <slug>` | `GET /api/recipes/{slug}` | `get_one_api_recipes__slug__get` | `GetOneApiRecipesSlugGet` | WP1 | token |
 | `mealie recipe image delete <slug>` | `DELETE /api/recipes/{slug}/image` | `delete_recipe_image_api_recipes__slug__image_delete` | `DeleteRecipeImageApiRecipesSlugImageDelete` | WP1 | token |
