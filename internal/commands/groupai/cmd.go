@@ -82,7 +82,7 @@ func idOrNull(v *string) any {
 type ProviderCmd struct {
 	Get    ProviderGetCmd    `cmd:"" help:"Show a provider."`
 	Create ProviderCreateCmd `cmd:"" help:"Create a provider."`
-	Update ProviderUpdateCmd `cmd:"" help:"Update a provider (read, merge, write)."`
+	Update ProviderUpdateCmd `cmd:"" help:"Update a provider (read, merge, write). The API never returns the key, so pass --key-stdin again if the server clears it."`
 	Delete ProviderDeleteCmd `cmd:"" help:"Delete a provider."`
 	Test   ProviderTestCmd   `cmd:"" help:"Test a saved provider, or an unsaved configuration when no id is given."`
 }

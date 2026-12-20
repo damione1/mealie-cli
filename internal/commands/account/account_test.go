@@ -37,6 +37,15 @@ func TestAuthLogin(t *testing.T) {
 	}
 }
 
+func TestAuthLoginWithoutAPIKey(t *testing.T) {
+	srv := testutil.Server(t)
+	srv.Expect("POST", "/api/auth/token").AnyAuth().Header("Authorization", "").Reply(200, `{"access_token":"jwt"}`)
+	r := testutil.RunWith(t, &account.AuthCmd{}, testutil.Options{Server: srv, Stdin: "pw", Env: map[string]string{"MEALIE_API_KEY": ""}},
+		"login", "--username", "chef", "--password-stdin")
+	ok(t, r.Exit, r.Stderr)
+	testutil.AssertJSON(t, r.Stdout, `{"access_token":"jwt"}`)
+}
+
 func TestAuthLoginNeedsPasswordStdin(t *testing.T) {
 	r := testutil.RunWith(t, &account.AuthCmd{}, testutil.Options{Server: testutil.Server(t)}, "login", "--username", "chef")
 	if kind, _ := testutil.ErrorKind(t, r.Stderr); r.Exit != 2 || kind != "usage" {
